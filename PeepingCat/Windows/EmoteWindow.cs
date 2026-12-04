@@ -139,14 +139,45 @@ namespace PeepingCat.Windows {
             ImGui.Spacing();
             float spacing = ImGui.GetStyle().ItemSpacing.X;
             var buttonSize = new Vector2((width - spacing) / 2f, ImGui.GetFrameHeight() * 1.5f);
-            bool canSend = selected != null;
+            var disabledGrey = new Vector4(0.20f, 0.20f, 0.20f, 1f);
 
-            ImGui.BeginDisabled(!canSend);
-            bool send = Widgets.IconButton("send", FontAwesomeIcon.PaperPlane, "Send", buttonSize, new Vector4(0.20f, 0.50f, 0.30f, 1f));
-            ImGui.EndDisabled();
+            bool canSend = selected != null;
+            if (!canSend) {
+                ImGui.BeginDisabled();
+            }
+            
+            ImGui.PushStyleColor(ImGuiCol.Button, canSend ? new Vector4(0.20f, 0.50f, 0.30f, 1f) : disabledGrey);
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, canSend ? new Vector4(0.26f, 0.60f, 0.37f, 1f) : disabledGrey);
+            ImGui.PushStyleColor(ImGuiCol.ButtonActive, canSend ? new Vector4(0.16f, 0.42f, 0.24f, 1f) : disabledGrey);
+            bool send;
+            
+            using (ImRaii.PushFont(UiBuilder.IconFont)) {
+                send = ImGui.Button(FontAwesomeIcon.PaperPlane.ToIconString() + "##send", buttonSize);
+            }
+            
+            ImGui.PopStyleColor(3);
+            
+            if (!canSend) {
+                ImGui.EndDisabled();
+            }
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
+                ImGui.SetTooltip("Send");
+            }
 
             ImGui.SameLine();
-            bool cancel = Widgets.IconButton("cancel", FontAwesomeIcon.Times, "Cancel", buttonSize, new Vector4(0.50f, 0.22f, 0.22f, 1f));
+            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.50f, 0.22f, 0.22f, 1f));
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.60f, 0.28f, 0.28f, 1f));
+            ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(0.42f, 0.18f, 0.18f, 1f));
+            bool cancel;
+            
+            using (ImRaii.PushFont(UiBuilder.IconFont)) {
+                cancel = ImGui.Button(FontAwesomeIcon.Times.ToIconString() + "##cancel", buttonSize);
+            }
+            
+            ImGui.PopStyleColor(3);
+            if (ImGui.IsItemHovered()) {
+                ImGui.SetTooltip("Cancel");
+            }
 
             if (send && selected != null) {
                 UseEmote(selected);

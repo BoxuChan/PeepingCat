@@ -536,9 +536,6 @@ namespace PeepingCat {
 
                     if (stalkedIds.TryGetValue(character.GameObjectId, out var stalker2)) {
                         var targetObject = ObjectTable.SearchById(character.TargetObjectId);
-                        if (targetObject is IPlayerCharacter fakeObj && !IsRealPlayer(fakeObj)) {
-                            targetObject = null;
-                        }
 
                         if (targetObject == null) {
                             stalkerLooksAt[stalker2] = null;
@@ -1018,7 +1015,7 @@ namespace PeepingCat {
 
         public static bool IsRealPlayer(IPlayerCharacter character) {
             try {
-                return !string.IsNullOrWhiteSpace(character.Name.TextValue) && character.HomeWorld.RowId != 0;
+                return !string.IsNullOrWhiteSpace(character.Name.TextValue);
             } catch {
                 return false;
             }
@@ -1395,9 +1392,6 @@ namespace PeepingCat {
         private void UpdateObjectOwnTarget(ObjectStalk stalk, IGameObject obj) {
             ulong targetId = GetLookTargetId(obj);
             var target = targetId == 0 || targetId == 0xE0000000 ? null : ObjectTable.SearchById(targetId);
-            if (target is IPlayerCharacter fakeTarget && !IsRealPlayer(fakeTarget)) {
-                target = null;
-            }
 
             if (target == null) {
                 stalk.TargetPlayer = null;

@@ -28,7 +28,7 @@ namespace PeepingCat.Windows {
         private FileDialogManager FileDialogManager;
         private SoundManager SoundManager;
 
-        public ConfigWindow(Plugin plugin) : base("Peeping Cat  |  v2.8.0.1###PeepingCatConfig") {
+        public ConfigWindow(Plugin plugin) : base("Peeping Cat  |  v2.8.0.2###PeepingCatConfig") {
             Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
 
             SizeConstraints = new WindowSizeConstraints {
