@@ -8,7 +8,7 @@ using System.Numerics;
 using PeepingCat.UI;
 
 namespace PeepingCat.Windows {
-    public class MessageWindow : ThemedWindow {
+    public class MessageWindow : Window {
         private Plugin Plugin;
         private string message = string.Empty;
         private Plugin.ViewerInfo Viewer;
@@ -62,11 +62,11 @@ namespace PeepingCat.Windows {
             bool canSend = !string.IsNullOrEmpty(message);
 
             ImGui.BeginDisabled(!canSend);
-            bool send = Widgets.IconButton("send", FontAwesomeIcon.PaperPlane, "Send", buttonSize, Theme.Primary);
+            bool send = Widgets.IconButton("send", FontAwesomeIcon.PaperPlane, "Send", buttonSize, new Vector4(0.20f, 0.50f, 0.30f, 1f));
             ImGui.EndDisabled();
 
             ImGui.SameLine();
-            bool cancel = Widgets.IconButton("cancel", FontAwesomeIcon.Times, "Cancel", buttonSize, Theme.Dark);
+            bool cancel = Widgets.IconButton("cancel", FontAwesomeIcon.Times, "Cancel", buttonSize, new Vector4(0.50f, 0.22f, 0.22f, 1f));
 
             if (send) {
                 AttemptSendMessage();

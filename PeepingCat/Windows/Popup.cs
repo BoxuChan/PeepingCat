@@ -310,15 +310,7 @@ namespace PeepingCat.Windows {
         }
 
         public static void DrawBuffModal(Plugin Plugin) {
-            Theme.Push();
-            Theme.PushRounding();
-
-            try {
-                DrawBuffModalContent();
-            } finally {
-                Theme.PopRounding();
-                Theme.Pop();
-            }
+            DrawBuffModalContent();
         }
 
         private static void DrawBuffModalContent() {
@@ -353,7 +345,7 @@ namespace PeepingCat.Windows {
             ImGui.Spacing();
 
             var closeSize = new Vector2(ImGui.GetContentRegionAvail().X, ImGui.GetFrameHeight() * 1.5f);
-            bool close = Widgets.IconButton("closeBuffs", FontAwesomeIcon.Times, "Close", closeSize, Theme.Primary);
+            bool close = Widgets.IconButton("closeBuffs", FontAwesomeIcon.Times, "Close", closeSize, new Vector4(0.50f, 0.22f, 0.22f, 1f));
 
             if (close) {
                 Buffs = new List<MoodlesStatusInfo>();

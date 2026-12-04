@@ -40,7 +40,7 @@ namespace PeepingCat.Windows {
         }
     }
 
-    public class EmoteWindow : ThemedWindow {
+    public class EmoteWindow : Window {
         private record EmoteEntry(uint Id, string Name, string Command);
         private const string WindowId = "###PeepingCatEmote";
 
@@ -142,11 +142,11 @@ namespace PeepingCat.Windows {
             bool canSend = selected != null;
 
             ImGui.BeginDisabled(!canSend);
-            bool send = Widgets.IconButton("send", FontAwesomeIcon.PaperPlane, "Send", buttonSize, Theme.Primary);
+            bool send = Widgets.IconButton("send", FontAwesomeIcon.PaperPlane, "Send", buttonSize, new Vector4(0.20f, 0.50f, 0.30f, 1f));
             ImGui.EndDisabled();
 
             ImGui.SameLine();
-            bool cancel = Widgets.IconButton("cancel", FontAwesomeIcon.Times, "Cancel", buttonSize, Theme.Dark);
+            bool cancel = Widgets.IconButton("cancel", FontAwesomeIcon.Times, "Cancel", buttonSize, new Vector4(0.50f, 0.22f, 0.22f, 1f));
 
             if (send && selected != null) {
                 UseEmote(selected);

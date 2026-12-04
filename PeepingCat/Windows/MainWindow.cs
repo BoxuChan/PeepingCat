@@ -7,10 +7,9 @@ using ECommons.DalamudServices;
 
 using System.Numerics;
 
-using PeepingCat.UI;
 
 namespace PeepingCat.Windows {
-    public class MainWindow : ThemedWindow {
+    public class MainWindow : Window {
         private Plugin Plugin;
         private readonly TitleBarButton cogButton;
         private readonly TitleBarButton nearbyButton;
@@ -81,8 +80,6 @@ namespace PeepingCat.Windows {
         }
 
         public override void PreDraw() {
-            base.PreDraw();
-
             var cfg = Plugin.Configuration;
 
             var flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
@@ -130,7 +127,7 @@ namespace PeepingCat.Windows {
                         ViewerRow.Draw(Plugin, viewer, allViewers);
                     }
                 } else if (Plugin.Configuration.ShowNoViewersText) {
-                    ImGui.TextColored(Theme.Muted, "No viewers yet.");
+                    ImGui.Text("No viewers yet.");
                 }
 
                 ImGui.EndListBox();

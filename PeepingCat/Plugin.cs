@@ -490,7 +490,7 @@ namespace PeepingCat {
             bool windowOpen = IsMainWindowOpen();
             
             foreach (var obj in ObjectTable) {
-                if (obj is IPlayerCharacter character) {
+                if (obj is IPlayerCharacter character && IsRealPlayer(character)) {
                     bool isSelf = character.GameObjectId == localPlayerId;
                     bool targetsMe;
 
@@ -536,6 +536,9 @@ namespace PeepingCat {
 
                     if (stalkedIds.TryGetValue(character.GameObjectId, out var stalker2)) {
                         var targetObject = ObjectTable.SearchById(character.TargetObjectId);
+                        if (targetObject is IPlayerCharacter fakeObj && !IsRealPlayer(fakeObj)) {
+                            targetObject = null;
+                        }
 
                         if (targetObject == null) {
                             stalkerLooksAt[stalker2] = null;
@@ -703,7 +706,7 @@ namespace PeepingCat {
             var objectTableKeys = new Dictionary<string, ulong>();
 
             foreach (var obj in ObjectTable) {
-                if (obj is IPlayerCharacter character) {
+                if (obj is IPlayerCharacter character && IsRealPlayer(character)) {
                     string key = GetPlayerKey(character);
                     objectTableKeys[key] = character.GameObjectId;
                 }
@@ -1011,6 +1014,14 @@ namespace PeepingCat {
 
         public string GetViewerKey(ViewerInfo viewer) {
             return $"{viewer.Name}@{viewer.World}";
+        }
+
+        public static bool IsRealPlayer(IPlayerCharacter character) {
+            try {
+                return !string.IsNullOrWhiteSpace(character.Name.TextValue) && character.HomeWorld.RowId != 0;
+            } catch {
+                return false;
+            }
         }
 
         public string GetPlayerKey(IPlayerCharacter character) {
@@ -1356,7 +1367,7 @@ namespace PeepingCat {
             }
 
             foreach (var obj in ObjectTable) {
-                if (obj is not IPlayerCharacter character || !idToKey.TryGetValue(character.TargetObjectId, out var key)) {
+                if (obj is not IPlayerCharacter character || !IsRealPlayer(character) || !idToKey.TryGetValue(character.TargetObjectId, out var key)) {
                     continue;
                 }
 
@@ -1384,6 +1395,9 @@ namespace PeepingCat {
         private void UpdateObjectOwnTarget(ObjectStalk stalk, IGameObject obj) {
             ulong targetId = GetLookTargetId(obj);
             var target = targetId == 0 || targetId == 0xE0000000 ? null : ObjectTable.SearchById(targetId);
+            if (target is IPlayerCharacter fakeTarget && !IsRealPlayer(fakeTarget)) {
+                target = null;
+            }
 
             if (target == null) {
                 stalk.TargetPlayer = null;

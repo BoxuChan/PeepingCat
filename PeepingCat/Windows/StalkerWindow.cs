@@ -5,10 +5,9 @@ using Dalamud.Bindings.ImGui;
 using System.Numerics;
 using System;
 
-using PeepingCat.UI;
 
 namespace PeepingCat.Windows {
-    public class StalkerWindow : ThemedWindow {
+    public class StalkerWindow : Window {
         private const string HelpText = "Left-Click: Target this Character\nRight-Click: Open Context Menu";
 
         private Plugin Plugin;
@@ -105,7 +104,7 @@ namespace PeepingCat.Windows {
                         ViewerRow.Draw(Plugin, viewer, allViewers);
                     }
                 } else if (Plugin.Configuration.ShowNoViewersText) {
-                    ImGui.TextColored(Theme.Muted, "No viewers yet.");
+                    ImGui.Text("No viewers yet.");
                 }
 
                 ImGui.EndListBox();
@@ -113,7 +112,7 @@ namespace PeepingCat.Windows {
         }
 
         private void DrawHeader(string title) {
-            ImGui.TextColored(Theme.Accent, title);
+            ImGui.Text(title);
             ImGui.SameLine();
             ImGui.TextDisabled("(?)");
             if (ImGui.IsItemHovered()) {

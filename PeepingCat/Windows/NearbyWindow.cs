@@ -9,16 +9,18 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
-using PeepingCat.UI;
 
 namespace PeepingCat.Windows {
-    public class NearbyWindow : ThemedWindow {
+    public class NearbyWindow : Window {
         private const long ScanIntervalMs = 500;
+        private const long MoodlesCacheMs = 5000;
+        private const int MoodlesChecksPerScan = 2;
 
         private readonly Plugin plugin;
         private readonly Dictionary<string, Plugin.ViewerInfo> nearby = new();
         private readonly HashSet<Plugin.ViewerInfo> withMoodles = new();
         private List<Plugin.ViewerInfo> sorted = new();
+        private readonly Dictionary<string, (bool Has, long At)> moodlesCache = new();
         private long lastScan;
 
         public NearbyWindow(Plugin plugin) : base("Peeping Cat - Nearby Players") {
@@ -35,6 +37,7 @@ namespace PeepingCat.Windows {
         public override void OnClose() {
             nearby.Clear();
             withMoodles.Clear();
+            moodlesCache.Clear();
             sorted = new List<Plugin.ViewerInfo>();
             lastScan = 0;
         }
@@ -59,9 +62,15 @@ namespace PeepingCat.Windows {
 
             bool checkMoodles = plugin.Configuration.ColourMoodlesNearby && plugin.HasMoodlesIpc();
             var seen = new HashSet<string>();
+            long now = Environment.TickCount64;
+            int checksLeft = MoodlesChecksPerScan;
+
+            if (!checkMoodles) {
+                moodlesCache.Clear();
+            }
 
             foreach (var obj in Svc.Objects) {
-                if (obj is not IPlayerCharacter player || player.GameObjectId == local.GameObjectId) {
+                if (obj is not IPlayerCharacter player || !Plugin.IsRealPlayer(player) || player.GameObjectId == local.GameObjectId) {
                     continue;
                 }
 
@@ -76,13 +85,25 @@ namespace PeepingCat.Windows {
                     viewer.lastKnownGameObjectId = player.GameObjectId;
                 }
 
-                if (checkMoodles && HasMoodles(player)) {
-                    withMoodles.Add(viewer);
+                if (checkMoodles) {
+                    bool known = moodlesCache.TryGetValue(key, out var cached);
+
+                    if ((!known || now - cached.At >= MoodlesCacheMs) && checksLeft > 0) {
+                        checksLeft--;
+                        cached = (HasMoodles(player), now);
+                        moodlesCache[key] = cached;
+                        known = true;
+                    }
+
+                    if (known && cached.Has) {
+                        withMoodles.Add(viewer);
+                    }
                 }
             }
 
             foreach (var key in nearby.Keys.Where(k => !seen.Contains(k)).ToList()) {
                 nearby.Remove(key);
+                moodlesCache.Remove(key);
             }
 
             sorted = nearby.Values.OrderBy(v => v.Name, StringComparer.OrdinalIgnoreCase).ToList();
