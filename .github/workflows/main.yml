@@ -64,6 +64,15 @@ jobs:
             New-Item -ItemType Directory -Force -Path "$stage\assets" | Out-Null
             Copy-Item "PeepingCat\assets\alert.wav" "$stage\assets\" -Force
           }
+          # badges (shown in the config window); the csproj copies them to the output root,
+          # but fall back to the source assets if the packager left them out
+          foreach ($b in "badge.png", "badge_grey.png") {
+            if (-not (Test-Path "$stage\$b")) {
+              Write-Host "$b not in package, copying from assets"
+              Copy-Item "PeepingCat\assets\$b" $stage -Force
+            }
+          }
+
           New-Item -ItemType Directory -Force -Path "$stage\images" | Out-Null
           Copy-Item "PeepingCat\assets\logo.png" "$stage\images\icon.png" -Force
 
@@ -71,7 +80,7 @@ jobs:
           Get-ChildItem $stage -Recurse -File | ForEach-Object { $_.FullName.Substring($stage.Length + 1) }
 
           # sanity check: fail the build if the dependencies are missing
-          foreach ($f in "PeepingCat.dll", "PeepingCat.json", "ECommons.dll", "NAudio.Core.dll") {
+          foreach ($f in "PeepingCat.dll", "PeepingCat.json", "ECommons.dll", "NAudio.Core.dll", "badge.png", "badge_grey.png", "images\icon.png", "assets\alert.wav") {
             if (-not (Test-Path (Join-Path $stage $f))) { throw "$f is missing from the package" }
           }
 
