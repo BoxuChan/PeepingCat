@@ -1,4 +1,4 @@
-﻿using Dalamud.Bindings.ImGui;
+using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Interface.Windowing;
 
@@ -9,8 +9,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
+using PeepingCat.UI;
+
 namespace PeepingCat.Windows {
-    public class NearbyWindow : Window {
+    public class NearbyWindow : ThemedWindow {
         private const long ScanIntervalMs = 500;
 
         private readonly Plugin plugin;

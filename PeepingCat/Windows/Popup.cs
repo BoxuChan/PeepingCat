@@ -22,6 +22,8 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
+using PeepingCat.UI;
+
 namespace PeepingCat.Windows {
     public static class Popup {
         private static bool OpenBuffModal;
@@ -308,6 +310,18 @@ namespace PeepingCat.Windows {
         }
 
         public static void DrawBuffModal(Plugin Plugin) {
+            Theme.Push();
+            Theme.PushRounding();
+
+            try {
+                DrawBuffModalContent();
+            } finally {
+                Theme.PopRounding();
+                Theme.Pop();
+            }
+        }
+
+        private static void DrawBuffModalContent() {
             int frame = ImGui.GetFrameCount();
             if (LastBuffModalDrawFrame == frame) {
                 return;
@@ -339,18 +353,7 @@ namespace PeepingCat.Windows {
             ImGui.Spacing();
 
             var closeSize = new Vector2(ImGui.GetContentRegionAvail().X, ImGui.GetFrameHeight() * 1.5f);
-            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.50f, 0.22f, 0.22f, 1f));
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.60f, 0.28f, 0.28f, 1f));
-            ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(0.42f, 0.18f, 0.18f, 1f));
-            bool close;
-            using (ImRaii.PushFont(UiBuilder.IconFont)) {
-                close = ImGui.Button(FontAwesomeIcon.Times.ToIconString() + "##closeBuffs", closeSize);
-            }
-            
-            ImGui.PopStyleColor(3);
-            if (ImGui.IsItemHovered()) {
-                ImGui.SetTooltip("Close");
-            }
+            bool close = Widgets.IconButton("closeBuffs", FontAwesomeIcon.Times, "Close", closeSize, Theme.Primary);
 
             if (close) {
                 Buffs = new List<MoodlesStatusInfo>();

@@ -61,8 +61,9 @@ public class Configuration : IPluginConfiguration {
     public float MarkTargetingSize { get; set; } = 4f;
     public bool UseXIVMessenger { get; set; }
     public bool UsePetNicknames { get; set; }
+    public bool HideBadge { get; set; }
 
-    public readonly string DevVersion = "2.7.0.0";
+    public readonly string DevVersion = "2.8.0.0";
     
     public static string BasePath = Plugin.PluginInterface.GetPluginConfigDirectory();
 

@@ -28,6 +28,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using PeepingCat.Windows;
 using PeepingCat.Helpers;
@@ -44,6 +45,7 @@ namespace PeepingCat {
         [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
         [PluginService] internal static ICondition Condition { get; private set; } = null!;
         [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
+        [PluginService] internal static IPlayerState PlayerState { get; private set; } = null!;
 
         private const string CommandName1 = "/pcat";
         private const string CommandName2 = "/peepingcat";
@@ -62,6 +64,7 @@ namespace PeepingCat {
         private ulong savedFocusId;
 
         public Configuration Configuration { get; init; }
+        internal SupporterInfo? CurrentSupporter { get; private set; }
 
         public readonly WindowSystem WindowSystem = new("Peeping Cat");
         private MainWindow MainWindow { get; init; }
@@ -124,6 +127,9 @@ namespace PeepingCat {
             CommandManager.AddHandler(CommandName4, new CommandInfo(OnConfig) {
                 HelpMessage = "Opens Nearby Players Window."
             });
+
+            ClientState.Login += OnLoginCheckSupporter;
+            _ = CheckSupporterAsync();
 
             PluginInterface.UiBuilder.Draw += DrawUI;
             PluginInterface.UiBuilder.OpenConfigUi += DrawConfig;
@@ -200,8 +206,10 @@ namespace PeepingCat {
 
         public void Dispose() {
             WindowSystem.RemoveAllWindows();
+            ConfigWindow.Dispose();
 
             ClientState.Login -= OnLogin;
+            ClientState.Login -= OnLoginCheckSupporter;
             ClientState.TerritoryChanged -= OnTerritoryChanged;
 
             CommandManager.RemoveHandler(CommandName1);
@@ -251,6 +259,27 @@ namespace PeepingCat {
 
         private void OnLogin() {
             TryOpenMainWindow();
+        }
+
+        private void OnLoginCheckSupporter() => _ = CheckSupporterAsync();
+
+        private static string GetIdUser() => Supporter.HashID(PlayerState.ContentId);
+
+        private async Task CheckSupporterAsync() {
+            try {
+                var idUser = GetIdUser();
+
+                for (var i = 0; i < 10 && idUser == Supporter.noID; i++) {
+                    await Task.Delay(500).ConfigureAwait(false);
+                    idUser = GetIdUser();
+                }
+
+                if (idUser == Supporter.noID) {
+                    return;
+                }
+
+                CurrentSupporter = await Supporter.CheckUser(idUser).ConfigureAwait(false);
+            } catch { }
         }
 
         private void OnTerritoryChanged(uint territoryId) {
@@ -313,6 +342,8 @@ namespace PeepingCat {
         
         public void DrawConfig() => OnConfig("/pcatconfig", "");
         private void DrawMain() => OnCommand("/pcat", "");
+        public void ToggleMainWindow() => MainWindow.IsOpen = !MainWindow.IsOpen;
+
         public void ToggleNearbyWindow() => NearbyWindow.IsOpen = !NearbyWindow.IsOpen;
 
         public bool HasMoodlesIpc() {
