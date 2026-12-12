@@ -31,7 +31,7 @@ namespace PeepingCat.Windows {
         private float contentBottom;
         private object? scrollKey;
 
-        public ConfigWindow(Plugin plugin) : base("Peeping Cat  |  v2.8.1.0###PeepingCatConfig") {
+        public ConfigWindow(Plugin plugin) : base("Peeping Cat  |  v2.8.2.0###PeepingCatConfig") {
             Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
 
             SizeConstraints = new WindowSizeConstraints {
@@ -609,6 +609,14 @@ namespace PeepingCat.Windows {
             ImGui.BeginDisabled(!Configuration.ShowTimestamps);
             Toggle("Use 24-hour time", Configuration.Use24HourTime, v => Configuration.Use24HourTime = v);
             ImGui.EndDisabled();
+            ImGui.Unindent();
+            
+            ImGui.Spacing();
+            ImGui.Spacing();
+
+            DrawSubTitle("Target Count");
+            ImGui.Indent();
+            Toggle("Show target count on hover", Configuration.ShowTargetCount, v => Configuration.ShowTargetCount = v, "Hovering a name shows how many times they targeted you. In Stalk Window it shows how many times they targeted that player, or how many times that player targeted them.");
             ImGui.Unindent();
         }
 

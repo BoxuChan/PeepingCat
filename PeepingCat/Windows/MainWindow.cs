@@ -124,7 +124,7 @@ namespace PeepingCat.Windows {
             if (ImGui.BeginListBox("##viewers", new Vector2(-1, height))) {
                 if (viewers.Count > 0) {
                     foreach (var viewer in viewers) {
-                        ViewerRow.Draw(Plugin, viewer, allViewers);
+                        ViewerRow.Draw(Plugin, viewer, allViewers, countMode: TargetCountMode.Main);
                     }
                 } else if (Plugin.Configuration.ShowNoViewersText) {
                     ImGui.Text("No viewers yet.");

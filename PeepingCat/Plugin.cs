@@ -20,16 +20,19 @@ using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Client.UI.Info;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
+using FFXIVClientStructs.FFXIV.Client.UI;
 using Companion = FFXIVClientStructs.FFXIV.Client.Game.Character.Companion;
 using Lumina.Excel.Sheets;
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
-using FFXIVClientStructs.FFXIV.Client.UI;
+using System.Text.Json;
+
 using PeepingCat.Windows;
 using PeepingCat.Helpers;
 
@@ -57,8 +60,11 @@ namespace PeepingCat {
         private Dictionary<string, Dictionary<string, ViewerInfo>> stalkerViewers = new();
         private Dictionary<string, StalkerWindow> stalkerWindows = new();
         private Dictionary<string, ViewerInfo?> stalkerLooksAt = new();
+        private Dictionary<string, Dictionary<string, ViewerInfo>> stalkerTargetHistory = new();
+        private Dictionary<string, Dictionary<string, StalkerObjectEntry>> stalkerObjectHistory = new();
         private Dictionary<string, ObjectTargetInfo?> stalkerObjectTarget = new();
         private Dictionary<string, ObjectStalk> objectStalks = new();
+        private Dictionary<string, int> totalTargets = new();
         private MessageWindow? messageWindow;
         private bool focusSaved;
         private ulong savedFocusId;
@@ -107,7 +113,7 @@ namespace PeepingCat {
 
         public Plugin() {
             Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
-
+            
             MainWindow = new MainWindow(this);
             ConfigWindow = new ConfigWindow(this);
             SoundManager = new SoundManager(this); 
@@ -397,6 +403,8 @@ namespace PeepingCat {
             stalkerViewers.Remove(stalkerKey);
             stalkerLooksAt.Remove(stalkerKey);
             stalkerObjectTarget.Remove(stalkerKey);
+            stalkerTargetHistory.Remove(stalkerKey);
+            stalkerObjectHistory.Remove(stalkerKey);
 
             if (stalkerWindows.Remove(stalkerKey, out var window)) {
                 WindowSystem.RemoveWindow(window);
@@ -417,6 +425,8 @@ namespace PeepingCat {
             stalkerViewers[stalkerKey] = new Dictionary<string, ViewerInfo>();
             stalkerLooksAt[stalkerKey] = null;
             stalkerObjectTarget[stalkerKey] = null;
+            stalkerTargetHistory[stalkerKey] = new Dictionary<string, ViewerInfo>();
+            stalkerObjectHistory[stalkerKey] = new Dictionary<string, StalkerObjectEntry>();
             var stalkerWindow = new StalkerWindow(this, viewer);
             WindowSystem.AddWindow(stalkerWindow);
             stalkerWindows[stalkerKey] = stalkerWindow;
@@ -444,6 +454,25 @@ namespace PeepingCat {
             }
             
             return null;
+        }
+        
+        public List<StalkerTargetRow> GetStalkerTargetHistory(ViewerInfo stalker, bool includeObjects) {
+            string stalkerKey = GetViewerKey(stalker);
+            var rows = new List<StalkerTargetRow>();
+
+            if (stalkerTargetHistory.TryGetValue(stalkerKey, out var players)) {
+                foreach (var player in players.Values) {
+                    rows.Add(new StalkerTargetRow { Player = player, IsActive = player.IsActive, LastSeen = player.LastSeen });
+                }
+            }
+
+            if (includeObjects && stalkerObjectHistory.TryGetValue(stalkerKey, out var objects)) {
+                foreach (var entry in objects.Values) {
+                    rows.Add(new StalkerTargetRow { Object = entry.Info, IsActive = entry.IsActive, LastSeen = entry.LastSeen });
+                }
+            }
+
+            return rows.OrderByDescending(r => r.IsActive).ThenByDescending(r => r.LastSeen).Take(15).ToList();
         }
 
         private bool PassesFilters(IPlayerCharacter character) {
@@ -508,8 +537,13 @@ namespace PeepingCat {
             var currentlyLookingAtMe = new HashSet<string>();
             var currentlyLookingAtStalker = new Dictionary<string, HashSet<string>>();
 
-            foreach (var stKey in stalkerViewers.Keys) {
-                currentlyLookingAtStalker[stKey] = new HashSet<string>();
+            foreach (var stalkerKey in stalkerViewers.Keys) {
+                currentlyLookingAtStalker[stalkerKey] = new HashSet<string>();
+            }
+            
+            var stalkerCurrentTargets = new Dictionary<string, HashSet<string>>();
+            foreach (var stalkerKey in stalkerViewers.Keys) {
+                stalkerCurrentTargets[stalkerKey] = new HashSet<string>();
             }
 
             bool windowOpen = IsMainWindowOpen();
@@ -533,7 +567,13 @@ namespace PeepingCat {
                             viewer = CreateViewer(character);
                             viewer.SeenWhileClosed = !windowOpen;
                             viewers[charKey] = viewer;
+                            AddTotal(charKey, viewer);
                         } else {
+                            if (!viewer.IsActive) {
+                                viewer.TargetCount++;
+                                AddTotal(charKey, viewer);
+                            }
+                            
                             viewer.IsActive = true;
                             viewer.LastSeen = DateTime.Now;
                             
@@ -554,6 +594,10 @@ namespace PeepingCat {
                         if (!stalkerViewers[stalker].TryGetValue(charKey, out var stalkerInfo)) {
                             stalkerViewers[stalker][charKey] = CreateViewer(character);
                         } else {
+                            if (!stalkerInfo.IsActive) {
+                                stalkerInfo.TargetCount++;
+                            }
+                            
                             stalkerInfo.IsActive = true;
                             stalkerInfo.LastSeen = DateTime.Now;
                         }
@@ -566,6 +610,20 @@ namespace PeepingCat {
                             stalkerLooksAt[stalker2] = null;
                             stalkerObjectTarget[stalker2] = null;
                         } else if (targetObject is IPlayerCharacter possibleTarget) {
+                            string targetKey = GetPlayerKey(possibleTarget);
+                            stalkerCurrentTargets[stalker2].Add(targetKey);
+
+                            if (!stalkerTargetHistory[stalker2].TryGetValue(targetKey, out var targetInfo)) {
+                                stalkerTargetHistory[stalker2][targetKey] = CreateViewer(possibleTarget);
+                            } else {
+                                if (!targetInfo.IsActive) {
+                                    targetInfo.TargetCount++;
+                                }
+                                
+                                targetInfo.IsActive = true;
+                                targetInfo.LastSeen = DateTime.Now;
+                            }
+                            
                             stalkerObjectTarget[stalker2] = null;
 
                             if (stalkerLooksAt[stalker2] != null) {
@@ -578,6 +636,26 @@ namespace PeepingCat {
                         } else {
                             stalkerLooksAt[stalker2] = null;
                             stalkerObjectTarget[stalker2] = BuildObjectInfo(targetObject);
+                            
+                            var objectInfo = stalkerObjectTarget[stalker2]!;
+                            string objectHistoryKey = $"obj_{objectInfo.GameObjectId}";
+                            stalkerCurrentTargets[stalker2].Add(objectHistoryKey);
+
+                            var objectHistory = stalkerObjectHistory[stalker2];
+                            if (!objectHistory.TryGetValue(objectHistoryKey, out var objectEntry)) {
+                                objectHistory[objectHistoryKey] = new StalkerObjectEntry { Info = objectInfo, IsActive = true, LastSeen = DateTime.Now };
+
+                                if (objectHistory.Count > 15) {
+                                    var oldest = objectHistory.Where(p => !p.Value.IsActive).OrderBy(p => p.Value.LastSeen).FirstOrDefault();
+                                    if (oldest.Key != null) {
+                                        objectHistory.Remove(oldest.Key);
+                                    }
+                                }
+                            } else {
+                                objectEntry.Info = objectInfo;
+                                objectEntry.IsActive = true;
+                                objectEntry.LastSeen = DateTime.Now;
+                            }
                         }
                     }
                 }
@@ -599,6 +677,22 @@ namespace PeepingCat {
                 }
             }
 
+            foreach (var stalkerEntry in stalkerTargetHistory) {
+                foreach (var pastTarget in stalkerEntry.Value) {
+                    if (!stalkerCurrentTargets.TryGetValue(stalkerEntry.Key, out var targetedNow) || !targetedNow.Contains(pastTarget.Key)) {
+                        pastTarget.Value.IsActive = false;
+                    }
+                }
+            }
+            
+            foreach (var stalkerEntry in stalkerObjectHistory) {
+                foreach (var pastObject in stalkerEntry.Value) {
+                    if (!stalkerCurrentTargets.TryGetValue(stalkerEntry.Key, out var currentObjectKeys) || !currentObjectKeys.Contains(pastObject.Key)) {
+                        pastObject.Value.IsActive = false;
+                    }
+                }
+            }
+            
             UpdateObjectStalks(currentTick);
         }
 
@@ -655,6 +749,12 @@ namespace PeepingCat {
                 }
             }
 
+            foreach (var targets in stalkerTargetHistory.Values) {
+                foreach (var viewer in targets.Values) {
+                    set.Add(viewer);
+                }
+            }
+            
             return set;
         }
 
@@ -1094,6 +1194,20 @@ namespace PeepingCat {
             string world = GetWorldName(character.HomeWorld.RowId);
             return $"{character.Name.TextValue}@{world}";
         }
+        
+        private void AddTotal(string playerKey, ViewerInfo viewer) {
+            string file = Path.Combine(Configuration.BasePath, "targetTotals.json");
+
+            try {
+                if (totalTargets.Count == 0 && File.Exists(file)) {
+                    totalTargets = JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(file)) ?? new();
+                }
+
+                totalTargets[playerKey] = totalTargets.GetValueOrDefault(playerKey) + 1;
+                viewer.TotalTargetCount = totalTargets[playerKey];
+                File.WriteAllText(file, JsonSerializer.Serialize(totalTargets));
+            } catch { }
+        }
 
         public class ViewerInfo {
             public string Name { get; set; } = string.Empty;
@@ -1107,6 +1221,8 @@ namespace PeepingCat {
             public ulong lastKnownGameObjectId { get; set; }
             public ulong cid { get; set; }
             public bool SeenWhileClosed { get; set; }
+            public int TargetCount { get; set; }
+            public int TotalTargetCount { get; set; }
         }
         
         public class ObjectTargetInfo {
@@ -1129,6 +1245,19 @@ namespace PeepingCat {
             public long LastRebind { get; set; }
             public bool IsOwn { get; set; }
             public StalkerWindow? Window { get; set; }
+        }
+        
+        public class StalkerObjectEntry {
+            public ObjectTargetInfo Info { get; set; } = new();
+            public bool IsActive { get; set; }
+            public DateTime LastSeen { get; set; }
+        }
+
+        public class StalkerTargetRow {
+            public ViewerInfo? Player { get; set; }
+            public ObjectTargetInfo? Object { get; set; }
+            public bool IsActive { get; set; }
+            public DateTime LastSeen { get; set; }
         }
 
         public static string GetObjectKey(ObjectTargetInfo info) {
@@ -1610,7 +1739,8 @@ namespace PeepingCat {
                 FirstSeen = DateTime.Now,
                 LastSeen = DateTime.Now,
                 lastKnownGameObjectId = character.GameObjectId,
-                cid = cid
+                cid = cid,
+                TargetCount = 1
             };
         }
     }

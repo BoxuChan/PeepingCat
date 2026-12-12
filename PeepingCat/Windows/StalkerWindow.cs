@@ -1,10 +1,11 @@
 using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 
 using System.Numerics;
+using System.Linq;
 using System;
-
 
 namespace PeepingCat.Windows {
     public class StalkerWindow : Window {
@@ -13,6 +14,9 @@ namespace PeepingCat.Windows {
         private Plugin Plugin;
         private Plugin.ViewerInfo? user;
         private string? objectKey;
+        private bool showNonPlayers;
+        private bool titleColourPushed;
+        private Vector4 normalTextColour;
 
         public StalkerWindow(Plugin plugin, Plugin.ViewerInfo user) : this(plugin, user.Name) {
             this.user = user;
@@ -51,7 +55,45 @@ namespace PeepingCat.Windows {
             base.OnClose();
         }
 
+        public override void PreDraw() {
+            titleColourPushed = false;
+
+            if (user == null) {
+                return;
+            }
+
+            bool loaded = Plugin.GetAllViewers().Any(viewer => viewer.Name == user.Name && viewer.World == user.World && viewer.isLoaded);
+            if (loaded) {
+                return;
+            }
+
+            normalTextColour = ImGui.GetStyle().Colors[(int) ImGuiCol.Text];
+            ImGui.PushStyleColor(ImGuiCol.Text, Plugin.Configuration.unloadedColour);
+            titleColourPushed = true;
+        }
+
+        public override void PostDraw() {
+            if (titleColourPushed) {
+                ImGui.PopStyleColor();
+                titleColourPushed = false;
+            }
+        }
+
         public override void Draw() {
+            if (!titleColourPushed) {
+                DrawContent();
+                return;
+            }
+
+            ImGui.PushStyleColor(ImGuiCol.Text, normalTextColour);
+            try {
+                DrawContent();
+            } finally {
+                ImGui.PopStyleColor();
+            }
+        }
+        
+        private void DrawContent() {
             var allViewers = Plugin.GetAllViewers();
             var style = ImGui.GetStyle();
 
@@ -73,7 +115,64 @@ namespace PeepingCat.Windows {
 
             bool showTargeting = objectStalk == null || Plugin.IsShownTargetKind(objectStalk.Info.KindLabel);
 
-            if (showTargeting) {
+            if (showTargeting && objectStalk == null) {
+                DrawHeader("Targeting");
+
+                ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(1f, 1f));
+                string infoIcon = FontAwesomeIcon.InfoCircle.ToIconString();
+                float infoWidth;
+
+                ImGui.SetWindowFontScale(0.8f);
+                using (ImRaii.PushFont(UiBuilder.IconFont)) {
+                    infoWidth = ImGui.CalcTextSize(infoIcon).X;
+                }
+                
+                ImGui.SetWindowFontScale(1f);
+                float rightEdge = ImGui.GetWindowContentRegionMax().X;
+                ImGui.SameLine(rightEdge - ImGui.GetFrameHeight() - style.ItemSpacing.X - infoWidth);
+                ImGui.Checkbox("##showNonPlayers", ref showNonPlayers);
+                ImGui.PopStyleVar();
+
+                ImGui.SameLine();
+                ImGui.SetWindowFontScale(0.8f);
+                using (ImRaii.PushFont(UiBuilder.IconFont)) {
+                    ImGui.TextDisabled(infoIcon);
+                }
+                
+                ImGui.SetWindowFontScale(1f);
+                if (ImGui.IsItemHovered()) {
+                    ImGui.SetTooltip("Also show NPCs, minions, pets and objects in the targeting history.");
+                }
+
+                var targetHistory = Plugin.GetStalkerTargetHistory(user!, showNonPlayers);
+                float minBoxHeight = ImGui.GetTextLineHeightWithSpacing() + style.FramePadding.Y * 2;
+                float boxHeight = (ImGui.GetContentRegionAvail().Y - ImGui.GetTextLineHeightWithSpacing() - style.ItemSpacing.Y * 3) / 2f;
+
+                if (ImGui.BeginListBox("##stalkerTarget", new Vector2(-1, Math.Max(minBoxHeight, boxHeight)))) {
+                    for (int i = 0; i < targetHistory.Count; i++) {
+                        var row = targetHistory[i];
+                        ImGui.PushID(i);
+
+                        if (row.Player != null) {
+                            ViewerRow.Draw(Plugin, row.Player, allViewers, countMode: TargetCountMode.StalkTargeting);
+                        } else if (row.Object != null) {
+                            DrawObjectTarget(row.Object);
+                        }
+
+                        ImGui.PopID();
+                    }
+
+                    if (targetHistory.Count == 0) {
+                        ImGui.TextDisabled("Is not focusing anyone.");
+                    }
+
+                    ImGui.EndListBox();
+                }
+
+                ImGui.Spacing();
+            }
+            
+            if (showTargeting && objectStalk != null) {
                 DrawHeader("Targeting");
                 float targetBoxHeight = ImGui.GetTextLineHeightWithSpacing() + style.FramePadding.Y * 2;
 
@@ -101,7 +200,7 @@ namespace PeepingCat.Windows {
                 var stalkerViewers = objectKey != null ? Plugin.GetObjectStalkViewers(objectKey) : Plugin.GetStalkerViewers(user!);
                 if (stalkerViewers.Count > 0) {
                     foreach (var viewer in stalkerViewers) {
-                        ViewerRow.Draw(Plugin, viewer, allViewers);
+                        ViewerRow.Draw(Plugin, viewer, allViewers, countMode: user != null ? TargetCountMode.StalkTargeted : TargetCountMode.None);
                     }
                 } else if (Plugin.Configuration.ShowNoViewersText) {
                     ImGui.Text("No viewers yet.");
