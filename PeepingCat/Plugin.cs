@@ -62,6 +62,8 @@ namespace PeepingCat {
         private MessageWindow? messageWindow;
         private bool focusSaved;
         private ulong savedFocusId;
+        private ViewerInfo? hoverWant;
+        private ViewerInfo? hoverFocused;
 
         public Configuration Configuration { get; init; }
         internal SupporterInfo? CurrentSupporter { get; private set; }
@@ -84,6 +86,9 @@ namespace PeepingCat {
         private readonly Dictionary<string, long> lastSoundNotificationTicks = new();
 
         private readonly ICallGateSubscriber<IPlayerCharacter, List<MoodlesStatusInfo>> GetStatusManagerInfoByPlayerV2;
+        private readonly ICallGateSubscriber<nint, List<MoodlesStatusInfo>> GetStatusManagerInfoByPtrV2;
+        private readonly Dictionary<ulong, (List<MoodlesStatusInfo> Status, long At)> moodlesStatusCache = new();
+        private const long MoodlesStatusCacheMs = 1500;
         
         private Chat2Integration chat2Integration = null!;
         private NearbyWindow NearbyWindow = null!;
@@ -150,6 +155,7 @@ namespace PeepingCat {
             Framework.Update += OnUpdate;
             Framework.Update += OnSearchInfoUpdate;
             GetStatusManagerInfoByPlayerV2 = Svc.PluginInterface.GetIpcSubscriber<IPlayerCharacter, List<MoodlesStatusInfo>>("Moodles.GetStatusManagerInfoByPlayerV2");
+            GetStatusManagerInfoByPtrV2 = Svc.PluginInterface.GetIpcSubscriber<nint, List<MoodlesStatusInfo>>("Moodles.GetStatusManagerInfoByPtrV2");
             xivMessengerOpen = Svc.PluginInterface.GetIpcSubscriber<string, bool, object>("Messenger.OpenMessenger");
             petNicknamesEnabled = Svc.PluginInterface.GetIpcSubscriber<bool>("PetRenamer.IsEnabled");
             
@@ -297,6 +303,7 @@ namespace PeepingCat {
 
         private void DrawUI() {
             WindowSystem.Draw();
+            ApplyHoverFocus();
             Popup.DrawBuffModal(this);
             DrawMarkers();
         }
@@ -363,7 +370,24 @@ namespace PeepingCat {
                 return new List<MoodlesStatusInfo>();
             }
 
-            return GetStatusManagerInfoByPlayerV2.InvokeFunc(player);
+            long now = Environment.TickCount64;
+            if (moodlesStatusCache.TryGetValue(player.GameObjectId, out var cached) && now - cached.At < MoodlesStatusCacheMs) {
+                return cached.Status;
+            }
+
+            List<MoodlesStatusInfo> status;
+            if (GetStatusManagerInfoByPtrV2.HasFunction) {
+                status = GetStatusManagerInfoByPtrV2.InvokeFunc(player.Address);
+            } else {
+                status = GetStatusManagerInfoByPlayerV2.InvokeFunc(player);
+            }
+
+            if (moodlesStatusCache.Count > 256) {
+                moodlesStatusCache.Clear();
+            }
+
+            moodlesStatusCache[player.GameObjectId] = (status, now);
+            return status;
         }
 
         public void CloseStalkerWindow(ViewerInfo viewer) {
@@ -467,6 +491,7 @@ namespace PeepingCat {
             }
 
             if (ObjectTable.LocalPlayer == null) {
+                ClearActiveViewers();
                 return;
             }
             
@@ -646,6 +671,25 @@ namespace PeepingCat {
             return active.Concat(previous).ToList();
         }
 
+        private void ClearActiveViewers() {
+            foreach (var viewer in GetAllViewers()) {
+                viewer.IsActive = false;
+                viewer.soundPlayed = false;
+                viewer.isFocused = false;
+            }
+
+            foreach (var stalk in objectStalks.Values) {
+                foreach (var viewer in stalk.Viewers.Values) {
+                    viewer.IsActive = false;
+                }
+            }
+
+            focusSaved = false;
+            savedFocusId = 0;
+            hoverFocused = null;
+            hoverWant = null;
+        }
+        
         public void TargetCharacter(ViewerInfo viewer) {
             var character = FindCharacterInObjectTable(viewer);
             if (character != null) {
@@ -655,6 +699,31 @@ namespace PeepingCat {
             }
         }
 
+        public void SetHoverFocus(ViewerInfo viewer) => hoverWant = viewer;
+
+        private void ApplyHoverFocus() {
+            var want = hoverWant;
+            hoverWant = null;
+
+            if (hoverFocused != null && hoverFocused != want) {
+                if (hoverFocused.isFocused) {
+                    HighlightCharacter(hoverFocused);
+                }
+
+                hoverFocused = null;
+            }
+
+            if (want == null) {
+                return;
+            }
+
+            if (!want.isFocused) {
+                HighlightCharacter(want);
+            }
+
+            hoverFocused = want.isFocused ? want : null;
+        }
+        
         public void HighlightCharacter(ViewerInfo viewer) {
             if (viewer.isFocused) {
                 RestoreFocusTarget();

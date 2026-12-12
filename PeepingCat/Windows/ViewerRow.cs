@@ -18,13 +18,8 @@ namespace PeepingCat.Windows {
             ImGui.PopStyleColor();
 
             if (ImGui.IsItemHovered()) {
-                if (viewer.isLoaded && !viewer.isFocused) {
-                    foreach (var v in allViewers) {
-                        if (v.isFocused) {
-                            plugin.HighlightCharacter(v);
-                        }
-                    }
-                    plugin.HighlightCharacter(viewer);
+                if (viewer.isLoaded) {
+                    plugin.SetHoverFocus(viewer);
                 }
 
                 if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
@@ -34,8 +29,6 @@ namespace PeepingCat.Windows {
                 if (ImGui.IsMouseClicked(ImGuiMouseButton.Right)) {
                     ImGui.OpenPopup($"ContextMenu_{viewer.Name}");
                 }
-            } else if (viewer.isFocused) {
-                plugin.HighlightCharacter(viewer);
             }
 
             Popup.Draw(plugin, viewer);

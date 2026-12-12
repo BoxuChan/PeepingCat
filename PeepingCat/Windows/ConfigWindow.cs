@@ -27,8 +27,11 @@ namespace PeepingCat.Windows {
         private Configuration Configuration;
         private FileDialogManager FileDialogManager;
         private SoundManager SoundManager;
+        
+        private float contentBottom;
+        private object? scrollKey;
 
-        public ConfigWindow(Plugin plugin) : base("Peeping Cat  |  v2.8.0.2###PeepingCatConfig") {
+        public ConfigWindow(Plugin plugin) : base("Peeping Cat  |  v2.8.1.0###PeepingCatConfig") {
             Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
 
             SizeConstraints = new WindowSizeConstraints {
@@ -185,7 +188,20 @@ namespace PeepingCat.Windows {
                 if (ImGui.BeginChild($"##Content_{selected}", new Vector2(0, topHeight), false, flags)) {
                     childPos = ImGui.GetWindowPos();
                     childSize = ImGui.GetWindowSize();
-                    BlockMove("##NoMoveContent", childPos, childPos + new Vector2(Math.Max(1f, childSize.X - 14f), childSize.Y));
+                    
+                    if (!Equals(scrollKey, selected)) {
+                        scrollKey = selected;
+                        contentBottom = 0f;
+                    } else if (contentBottom > 0f) {
+                        var maxScroll = Math.Max(0f, contentBottom - childSize.Y);
+
+                        if (ImGui.GetScrollY() > maxScroll + 1f) {
+                            ImGui.SetScrollY(maxScroll);
+                        }
+                    }
+
+                    var blockHeight = Math.Min(childSize.Y, Math.Max(1f, Math.Max(contentBottom, childSize.Y) - ImGui.GetScrollY()));
+                    BlockMove("##NoMoveContent", childPos, childPos + new Vector2(Math.Max(1f, childSize.X - 14f), blockHeight));
 
                     ImGui.SetCursorPos(ImGui.GetCursorPos() + new Vector2(10f, 8f));
                     ImGui.PushItemWidth(ImGui.GetContentRegionAvail().X - 20f);
@@ -194,12 +210,15 @@ namespace PeepingCat.Windows {
 
                     DrawPage();
 
+                    var contentEnd = ImGui.GetCursorScreenPos();
                     if (childSize != default && !Configuration.HideBadge) {
                         DrawBadgeButton(childPos, childSize, plugin.CurrentSupporter);
+                        ImGui.SetCursorScreenPos(contentEnd);
                     }
 
                     Gap();
                     Gap();
+                    contentBottom = ImGui.GetCursorPosY();
                     ImGui.EndGroup();
                     ImGui.PopTextWrapPos();
                     ImGui.PopItemWidth();
