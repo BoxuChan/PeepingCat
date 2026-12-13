@@ -65,6 +65,7 @@ namespace PeepingCat {
         private Dictionary<string, ObjectTargetInfo?> stalkerObjectTarget = new();
         private Dictionary<string, ObjectStalk> objectStalks = new();
         private Dictionary<string, Dictionary<string, TargetTotal>> totalTargets = new();
+        private Dictionary<string, Dictionary<string, TargetTotal>> companionTotals = new();
         private ulong sessionChar;
         private long lastTotalsSave;
         private MessageWindow? messageWindow;
@@ -116,6 +117,15 @@ namespace PeepingCat {
         public Plugin() {
             Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
             
+            if (Configuration.Version < 2) {
+                try {
+                    File.Delete(Path.Combine(Configuration.BasePath, "targetStats.json"));
+                } catch { }
+
+                Configuration.Version = 2;
+                Configuration.Save();
+            }
+
             try {
                 string statsFile = Path.Combine(Configuration.BasePath, "targetStats.json");
                 if (File.Exists(statsFile)) {
@@ -123,6 +133,13 @@ namespace PeepingCat {
                 }
 
                 File.Delete(Path.Combine(Configuration.BasePath, "targetTotals.json"));
+            } catch { }
+
+            try {
+                string companionFile = Path.Combine(Configuration.BasePath, "companionStats.json");
+                if (File.Exists(companionFile)) {
+                    companionTotals = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, TargetTotal>>>(File.ReadAllText(companionFile)) ?? new();
+                }
             } catch { }
             
             MainWindow = new MainWindow(this);
@@ -253,6 +270,7 @@ namespace PeepingCat {
                 }
             }
             
+            AddCompanionTotals();
             chat2Integration.Dispose();
             
             unsafe {
@@ -529,6 +547,8 @@ namespace PeepingCat {
                         AddTotal(viewer.Key, viewer.Value, false);
                     }
                 }
+                
+                AddCompanionTotals();
             }
             
             ulong currentChar = ClientState.IsLoggedIn ? PlayerState.ContentId : 0;
@@ -539,6 +559,7 @@ namespace PeepingCat {
                     }
                 }
 
+                AddCompanionTotals();
                 viewers.Clear();
                 sessionChar = currentChar;
             }
@@ -557,9 +578,14 @@ namespace PeepingCat {
                         viewer.lastKnownGameObjectId = loadedPcs[key];
                     }
                 }
+                
+                if (Configuration.CompanionAlwaysRecord) {
+                    OpenOwnMinionStalkWindow(true);
+                    OpenOwnPetStalkWindow(true);
+                }
             }
 
-            if (ObjectTable.LocalPlayer == null) {
+            if (ObjectTable.LocalPlayer == null || (!Configuration.LogInDuties && (IsInDutyInstance() || ClientState.IsPvP || IsInDutyTerritory()))) {
                 ClearActiveViewers();
                 return;
             }
@@ -767,7 +793,7 @@ namespace PeepingCat {
                 }
             }
             
-            UpdateObjectStalks(currentTick);
+            UpdateObjectStalks(currentTick, elapsed);
         }
 
         private void TryPlayViewerSound(ViewerInfo viewer, long currentTick) {
@@ -851,6 +877,8 @@ namespace PeepingCat {
                     AddTotal(viewer.Key, viewer.Value, false);
                 }
             }
+
+            AddCompanionTotals();
             
             foreach (var viewer in GetAllViewers()) {
                 if (viewer.ZoneHold && !viewer.IsActive && (DateTime.Now - viewer.ZoneEnd).TotalSeconds > 20) {
@@ -1287,16 +1315,26 @@ namespace PeepingCat {
             return $"{character.Name.TextValue}@{world}";
         }
 
-        private void AddTotal(string playerKey, ViewerInfo viewer, bool newStint) {
+        private void AddTotal(string playerKey, ViewerInfo viewer, bool newStint, string? companion = null) {
             if (sessionChar == 0) {
                 return;
             }
 
-            string charKey = sessionChar.ToString();
-            totalTargets.TryAdd(charKey, new());
-            totalTargets[charKey].TryAdd(playerKey, new TargetTotal());
+            if (companion != null && (!Configuration.RecordCompanionStats || !objectStalks.TryGetValue(companion, out var own) || !own.IsOwn)) {
+                viewer.SavedTime = viewer.SessionTime;
+                return;
+            }
 
-            var total = totalTargets[charKey][playerKey];
+            var totals = companion == null ? totalTargets : companionTotals;
+            if (companion != null) {
+                playerKey = $"{companion}|{playerKey}";
+            }
+
+            string charKey = sessionChar.ToString();
+            totals.TryAdd(charKey, new());
+            totals[charKey].TryAdd(playerKey, new TargetTotal());
+
+            var total = totals[charKey][playerKey];
             if (newStint) {
                 total.Count++;
             }
@@ -1305,8 +1343,24 @@ namespace PeepingCat {
             viewer.SavedTime = viewer.SessionTime;
 
             try {
-                File.WriteAllText(Path.Combine(Configuration.BasePath, "targetStats.json"), JsonSerializer.Serialize(totalTargets));
+                File.WriteAllText(Path.Combine(Configuration.BasePath, companion == null ? "targetStats.json" : "companionStats.json"), JsonSerializer.Serialize(totals));
             } catch { }
+        }
+        
+        private void AddCompanionTotals() {
+            foreach (var stalk in objectStalks) {
+                foreach (var viewer in stalk.Value.Viewers) {
+                    if (viewer.Value.IsActive) {
+                        AddTotal(viewer.Key, viewer.Value, false, stalk.Key);
+                    }
+                }
+            }
+        }
+        
+        private static readonly HashSet<uint> DutyTerritoryUses = [3, 4, 8, 10, 16, 17, 18, 28, 31, 33, 36, 37, 38, 39, 41, 43, 47, 48, 52, 53, 57, 58, 61];
+
+        private bool IsInDutyTerritory() {
+            return Svc.Data.GetExcelSheet<TerritoryType>().TryGetRow(ClientState.TerritoryType, out var row) && DutyTerritoryUses.Contains(row.TerritoryIntendedUse.RowId);
         }
 
         public (int Count, TimeSpan Time) GetTotal(ViewerInfo viewer, bool global) {
@@ -1481,33 +1535,40 @@ namespace PeepingCat {
             return ownPetId != 0;
         }
 
-        public void OpenOwnMinionStalkWindow() {
+        public void OpenOwnMinionStalkWindow(bool silent = false) {
             RefreshOwnCompanions(true);
             var obj = ownMinionId != 0 ? ObjectTable.SearchById(ownMinionId) : null;
             if (obj != null) {
-                ToggleOwnObjectStalkWindow(BuildObjectInfo(obj));
+                ToggleOwnObjectStalkWindow(BuildObjectInfo(obj), silent);
             }
         }
 
-        public void OpenOwnPetStalkWindow() {
+        public void OpenOwnPetStalkWindow(bool silent = false) {
             RefreshOwnCompanions(true);
             var obj = ownPetId != 0 ? ObjectTable.SearchById(ownPetId) : null;
             if (obj != null) {
-                ToggleOwnObjectStalkWindow(BuildObjectInfo(obj));
+                ToggleOwnObjectStalkWindow(BuildObjectInfo(obj), silent);
             }
         }
-        
-        private void ToggleOwnObjectStalkWindow(ObjectTargetInfo info) {
+
+        private void ToggleOwnObjectStalkWindow(ObjectTargetInfo info, bool silent = false) {
             string key = GetObjectKey(info);
 
             if (objectStalks.TryGetValue(key, out var existing) && existing.Window != null) {
-                existing.Window.IsOpen = !existing.Window.IsOpen;
+                if (!silent) {
+                    existing.Window.IsOpen = !existing.Window.IsOpen;
+                }
+
                 return;
             }
 
             OpenObjectStalkWindow(info);
             if (objectStalks.TryGetValue(key, out var created)) {
                 created.IsOwn = true;
+
+                if (silent && created.Window != null) {
+                    created.Window.IsOpen = false;
+                }
             }
         }
 
@@ -1543,6 +1604,8 @@ namespace PeepingCat {
         }
 
         public void CloseObjectStalkWindow(string key) {
+            AddCompanionTotals();
+            
             if (objectStalks.Remove(key, out var stalk) && stalk.Window != null) {
                 WindowSystem.RemoveWindow(stalk.Window);
             }
@@ -1636,12 +1699,12 @@ namespace PeepingCat {
             return null;
         }
 
-        private void UpdateObjectStalks(long currentTick) {
+        private void UpdateObjectStalks(long currentTick, TimeSpan elapsed) {
             if (objectStalks.Count == 0) {
                 return;
             }
             
-            if (!Configuration.KeepOwnCompanionHistory) {
+            if (!Configuration.KeepOwnCompanionHistory && !Configuration.CompanionAlwaysRecord) {
                 var stale = objectStalks.Where(e => e.Value.IsOwn && e.Value.Window is { IsOpen: false }).Select(e => e.Key).ToList();
                 foreach (var key in stale) {
                     CloseObjectStalkWindow(key);
@@ -1669,8 +1732,12 @@ namespace PeepingCat {
                     stalk.TargetPlayer = null;
                     stalk.TargetObject = null;
 
-                    foreach (var viewer in stalk.Viewers.Values) {
-                        viewer.IsActive = false;
+                    foreach (var viewer in stalk.Viewers) {
+                        if (viewer.Value.IsActive) {
+                            AddTotal(viewer.Key, viewer.Value, false, entry.Key);
+                        }
+
+                        viewer.Value.IsActive = false;
                     }
 
                     continue;
@@ -1693,21 +1760,44 @@ namespace PeepingCat {
                     continue;
                 }
 
+                if (objectStalks[key].IsOwn && Condition[ConditionFlag.InCombat]) {
+                    continue;
+                }
+
                 string charKey = GetPlayerKey(character);
                 lookingAt[key].Add(charKey);
 
                 var viewers = objectStalks[key].Viewers;
                 if (!viewers.TryGetValue(charKey, out var viewer)) {
-                    viewers[charKey] = CreateViewer(character);
+                    viewer = CreateViewer(character);
+                    viewers[charKey] = viewer;
+                    AddTotal(charKey, viewer, true, key);
                 } else {
+                    if (!viewer.IsActive) {
+                        if (!viewer.ZoneHold || (DateTime.Now - viewer.ZoneEnd).TotalSeconds > 20) {
+                            viewer.TargetCount++;
+                            viewer.LastTime = TimeSpan.Zero;
+                            AddTotal(charKey, viewer, true, key);
+                        }
+
+                        viewer.ZoneHold = false;
+                    }
+
                     viewer.IsActive = true;
                     viewer.LastSeen = DateTime.Now;
                 }
+
+                viewer.LastTime += elapsed;
+                viewer.SessionTime += elapsed;
             }
 
             foreach (var entry in lookingAt) {
                 foreach (var viewer in objectStalks[entry.Key].Viewers) {
                     if (!entry.Value.Contains(viewer.Key)) {
+                        if (viewer.Value.IsActive) {
+                            AddTotal(viewer.Key, viewer.Value, false, entry.Key);
+                        }
+
                         viewer.Value.IsActive = false;
                     }
                 }

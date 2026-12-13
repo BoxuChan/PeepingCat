@@ -31,7 +31,7 @@ namespace PeepingCat.Windows {
         private float contentBottom;
         private object? scrollKey;
 
-        public ConfigWindow(Plugin plugin) : base("Peeping Cat  |  v2.8.3.0###PeepingCatConfig") {
+        public ConfigWindow(Plugin plugin) : base("Peeping Cat  |  v2.8.4.0###PeepingCatConfig") {
             Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
 
             SizeConstraints = new WindowSizeConstraints {
@@ -572,6 +572,7 @@ namespace PeepingCat.Windows {
             Toggle("Log party members", Configuration.LogParty, v => Configuration.LogParty = v);
             Toggle("Log alliance members", Configuration.LogAlliance, v => Configuration.LogAlliance = v);
             Toggle("Log targeters while in combat", Configuration.LogInCombat, v => Configuration.LogInCombat = v);
+            Toggle("Log during duties", Configuration.LogInDuties, v => Configuration.LogInDuties = v, "Turn off to stop logging targeters while in any duty or PvP.");
             Toggle("Log yourself", Configuration.DetectSelfTarget, v => Configuration.DetectSelfTarget = v);
             ImGui.Unindent();
         }
@@ -633,6 +634,14 @@ namespace PeepingCat.Windows {
                 ImGui.EndCombo();
             }
             Tooltip("Choose which small explanation notes are hidden in the target count tooltip. The Session Note shows in the Main Window, and the Total Note shows in the Stalk Window.");
+            ImGui.Unindent();
+            ImGui.Spacing();
+            ImGui.Spacing();
+
+            DrawSubTitle("Minion/Pet Stalk");
+            ImGui.Indent();
+            Toggle("Record Own Minion/Pet Stats", Configuration.RecordCompanionStats, v => Configuration.RecordCompanionStats = v, "Saves how many times and how long people targeted your Minion/Pet. Other Minions/Pets and Objects are never saved to your files.");
+            Toggle("Always Track Own Minion/Pet", Configuration.CompanionAlwaysRecord, v => Configuration.CompanionAlwaysRecord = v, "Keeps counting your own Minion/Pet's targeters even when its window is closed. Nobody is logged on it while you're in combat.");
             ImGui.Unindent();
         }
 

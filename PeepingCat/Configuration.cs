@@ -55,6 +55,9 @@ public class Configuration : IPluginConfiguration {
     public bool ShowTargetCount { get; set; } = false;
     public bool ShowGlobalTotal { get; set; } = false;
     public int HideTargetNotes { get; set; } = 0;
+    public bool RecordCompanionStats { get; set; } = false;
+    public bool CompanionAlwaysRecord { get; set; } = false;
+    public bool LogInDuties { get; set; } = false;
     public bool Use24HourTime { get; set; } = true;
     public bool MarkTargeted { get; set; }
     public Vector4 MarkTargetedColour { get; set; } = new Vector4(0f, 1f, 0f, 1f);

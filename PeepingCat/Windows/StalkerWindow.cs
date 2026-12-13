@@ -42,7 +42,7 @@ namespace PeepingCat.Windows {
         public override void OnClose() {
             if (objectKey != null) {
                 var stalk = Plugin.GetObjectStalk(objectKey);
-                if (stalk != null && stalk.IsOwn && Plugin.Configuration.KeepOwnCompanionHistory) {
+                if (stalk != null && stalk.IsOwn && (Plugin.Configuration.KeepOwnCompanionHistory || Plugin.Configuration.CompanionAlwaysRecord)) {
                     base.OnClose();
                     return;
                 }
@@ -200,7 +200,7 @@ namespace PeepingCat.Windows {
                 var stalkerViewers = objectKey != null ? Plugin.GetObjectStalkViewers(objectKey) : Plugin.GetStalkerViewers(user!);
                 if (stalkerViewers.Count > 0) {
                     foreach (var viewer in stalkerViewers) {
-                        ViewerRow.Draw(Plugin, viewer, allViewers, countMode: user != null ? TargetCountMode.StalkTargeted : TargetCountMode.None);
+                        ViewerRow.Draw(Plugin, viewer, allViewers, countMode: TargetCountMode.StalkTargeted);
                     }
                 } else if (Plugin.Configuration.ShowNoViewersText) {
                     ImGui.Text("No viewers yet.");

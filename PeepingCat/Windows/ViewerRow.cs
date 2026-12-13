@@ -10,7 +10,7 @@ using System.Numerics;
 using PeepingCat.UI;
 
 namespace PeepingCat.Windows {
-    public enum TargetCountMode { None, Main, StalkTargeting, StalkTargeted }
+    public enum TargetCountMode { None, Main, StalkTargeting, StalkTargeted, StalkOwnCompanion }
     
     public static class ViewerRow {
         private static float stats;
@@ -57,7 +57,14 @@ namespace PeepingCat.Windows {
                     
                     bool showNote = countMode == TargetCountMode.Main ? cfg.HideTargetNotes is not (1 or 3) : cfg.HideTargetNotes is not (2 or 3);
                     if (showNote) {
-                        DrawNote(countMode == TargetCountMode.Main ? "Peeping Cat starts a session whenever you're logged in." : "Total only counts while this window is open.", tableLeft);
+                        string note = countMode == TargetCountMode.Main ? "Peeping Cat starts a session whenever you're logged in." : "Total only counts while this window is open.";
+                        if (countMode == TargetCountMode.StalkOwnCompanion) {
+                            if (cfg.CompanionAlwaysRecord) {
+                                note = "Counts while this Minion/Pet is out, even with this window closed.";
+                            }
+                        }
+
+                        DrawNote(note, tableLeft);
                     }
 
                     ImGui.EndTooltip();
