@@ -31,7 +31,7 @@ namespace PeepingCat.Windows {
         private float contentBottom;
         private object? scrollKey;
 
-        public ConfigWindow(Plugin plugin) : base("Peeping Cat  |  v2.8.2.0###PeepingCatConfig") {
+        public ConfigWindow(Plugin plugin) : base("Peeping Cat  |  v2.8.3.0###PeepingCatConfig") {
             Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
 
             SizeConstraints = new WindowSizeConstraints {
@@ -616,7 +616,23 @@ namespace PeepingCat.Windows {
 
             DrawSubTitle("Target Count");
             ImGui.Indent();
-            Toggle("Show target count on hover", Configuration.ShowTargetCount, v => Configuration.ShowTargetCount = v, "Hovering a name shows how many times they targeted you. In Stalk Window it shows how many times they targeted that player, or how many times that player targeted them.");
+            Toggle("Show Target Count on Hover", Configuration.ShowTargetCount, v => Configuration.ShowTargetCount = v, "Hovering a name shows how many times they targeted you. In Stalk Window it shows how many times they targeted that player, or how many times that player targeted them.");
+            
+            Toggle("Show Global Total", Configuration.ShowGlobalTotal, v => Configuration.ShowGlobalTotal = v, "Adds a Global line to the main window tooltip that adds up targets from all your characters. Total only counts the character you are logged on.");
+            
+            string[] noteOptions = ["Show All", "Hide Session Note", "Hide Total Note", "Hide Both"];
+            HalfWidth();
+            if (ImGui.BeginCombo("Explanation Notes", noteOptions[Math.Clamp(Configuration.HideTargetNotes, 0, 3)])) {
+                for (int i = 0; i < noteOptions.Length; i++) {
+                    if (ImGui.Selectable(noteOptions[i], Configuration.HideTargetNotes == i)) {
+                        Configuration.HideTargetNotes = i;
+                        Configuration.Save();
+                    }
+                }
+
+                ImGui.EndCombo();
+            }
+            Tooltip("Choose which small explanation notes are hidden in the target count tooltip. The Session Note shows in the Main Window, and the Total Note shows in the Stalk Window.");
             ImGui.Unindent();
         }
 

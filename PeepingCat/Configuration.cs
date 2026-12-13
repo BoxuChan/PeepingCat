@@ -53,6 +53,8 @@ public class Configuration : IPluginConfiguration {
     public int NumHistory { get; set; } = 15;
     public bool ShowTimestamps { get; set; } = true;
     public bool ShowTargetCount { get; set; } = false;
+    public bool ShowGlobalTotal { get; set; } = false;
+    public int HideTargetNotes { get; set; } = 0;
     public bool Use24HourTime { get; set; } = true;
     public bool MarkTargeted { get; set; }
     public Vector4 MarkTargetedColour { get; set; } = new Vector4(0f, 1f, 0f, 1f);
@@ -64,7 +66,7 @@ public class Configuration : IPluginConfiguration {
     public bool UsePetNicknames { get; set; }
     public bool HideBadge { get; set; }
 
-    public readonly string DevVersion = "2.8.2.0";
+    public readonly string DevVersion = "2.8.3.0";
     
     public static string BasePath = Plugin.PluginInterface.GetPluginConfigDirectory();
 

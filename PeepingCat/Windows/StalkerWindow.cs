@@ -156,7 +156,7 @@ namespace PeepingCat.Windows {
                         if (row.Player != null) {
                             ViewerRow.Draw(Plugin, row.Player, allViewers, countMode: TargetCountMode.StalkTargeting);
                         } else if (row.Object != null) {
-                            DrawObjectTarget(row.Object);
+                            DrawObjectTarget(row.Object, row.Entry);
                         }
 
                         ImGui.PopID();
@@ -223,7 +223,7 @@ namespace PeepingCat.Windows {
             }
         }
         
-        private void DrawObjectTarget(Plugin.ObjectTargetInfo info) {
+        private void DrawObjectTarget(Plugin.ObjectTargetInfo info, Plugin.StalkerObjectEntry? entry = null) {
             var style = ImGui.GetStyle();
             var drawList = ImGui.GetWindowDrawList();
 
@@ -253,15 +253,7 @@ namespace PeepingCat.Windows {
             drawList.AddText(new Vector2(start.X + rowWidth - tagWidth, start.Y), ImGui.GetColorU32(ImGuiCol.TextDisabled), tag);
 
             if (hovered) {
-                string displayName = string.IsNullOrEmpty(info.OriginalName) ? info.Name : info.OriginalName;
-                string tip = $"{info.KindLabel}: {displayName}";
-                if (!string.IsNullOrEmpty(info.Title)) {
-                    tip += $"\nTitle: {info.Title}";
-                }
-                if (!string.IsNullOrEmpty(info.OwnerName)) {
-                    tip += $"\nOwner: {info.OwnerName}";
-                }
-                ImGui.SetTooltip(tip);
+                ViewerRow.ObjectTooltip(Plugin, info, entry);
 
                 if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
                     Plugin.TargetObject(info);
