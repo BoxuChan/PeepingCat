@@ -536,7 +536,8 @@ namespace PeepingCat {
                 return;
             }
             
-            var elapsed = TimeSpan.FromMilliseconds(Math.Min(currentTick - lastUpdateTick, 1000));
+            bool paused = CountersPaused();
+            var elapsed = paused ? TimeSpan.Zero : TimeSpan.FromMilliseconds(Math.Min(currentTick - lastUpdateTick, 1000));
             lastUpdateTick = currentTick;
             
             if (currentTick - lastTotalsSave >= 60000) {
@@ -634,10 +635,13 @@ namespace PeepingCat {
                             viewer = CreateViewer(character);
                             viewer.SeenWhileClosed = !windowOpen;
                             viewers[charKey] = viewer;
-                            AddTotal(charKey, viewer, true);
+                            
+                            if (!paused) {
+                                AddTotal(charKey, viewer, true);
+                            }
                         } else {
                             if (!viewer.IsActive) {
-                                if (!viewer.ZoneHold || (DateTime.Now - viewer.ZoneEnd).TotalSeconds > 20) {
+                                if (!paused && (!viewer.ZoneHold || (DateTime.Now - viewer.ZoneEnd).TotalSeconds > 20)) {
                                     viewer.TargetCount++;
                                     viewer.LastTime = TimeSpan.Zero;
                                     AddTotal(charKey, viewer, true);
@@ -670,7 +674,7 @@ namespace PeepingCat {
                             stalkerViewers[stalker][charKey] = CreateViewer(character);
                         } else {
                             if (!stalkerInfo.IsActive) {
-                                if (!stalkerInfo.ZoneHold || (DateTime.Now - stalkerInfo.ZoneEnd).TotalSeconds > 20) {
+                                if (!paused && (!stalkerInfo.ZoneHold || (DateTime.Now - stalkerInfo.ZoneEnd).TotalSeconds > 20)) {
                                     stalkerInfo.TargetCount++;
                                     stalkerInfo.LastTime = TimeSpan.Zero;
                                 }
@@ -699,7 +703,7 @@ namespace PeepingCat {
                                 stalkerTargetHistory[stalker2][targetKey] = CreateViewer(possibleTarget);
                             } else {
                                 if (!targetInfo.IsActive) {
-                                    if (!targetInfo.ZoneHold || (DateTime.Now - targetInfo.ZoneEnd).TotalSeconds > 20) {
+                                    if (!paused && (!targetInfo.ZoneHold || (DateTime.Now - targetInfo.ZoneEnd).TotalSeconds > 20)) {
                                         targetInfo.TargetCount++;
                                         targetInfo.LastTime = TimeSpan.Zero;
                                     }
@@ -732,8 +736,8 @@ namespace PeepingCat {
 
                             var objectHistory = stalkerObjectHistory[stalker2];
                             if (!objectHistory.TryGetValue(objectHistoryKey, out var objectEntry)) {
-                                objectHistory[objectHistoryKey] = new StalkerObjectEntry { Info = objectInfo, IsActive = true, LastSeen = DateTime.Now, TargetCount = 1, LastTime = elapsed, SessionTime = elapsed };
-
+                                objectHistory[objectHistoryKey] = new StalkerObjectEntry { Info = objectInfo, IsActive = true, LastSeen = DateTime.Now, TargetCount = paused ? 0 : 1, LastTime = elapsed, SessionTime = elapsed };
+                                
                                 if (objectHistory.Count > 15) {
                                     var oldest = objectHistory.Where(p => !p.Value.IsActive).OrderBy(p => p.Value.LastSeen).FirstOrDefault();
                                     if (oldest.Key != null) {
@@ -741,7 +745,7 @@ namespace PeepingCat {
                                     }
                                 }
                             } else {
-                                if (!objectEntry.IsActive) {
+                                if (!paused && !objectEntry.IsActive) {
                                     objectEntry.TargetCount++;
                                     objectEntry.LastTime = TimeSpan.Zero;
                                 }
@@ -1362,6 +1366,10 @@ namespace PeepingCat {
         private bool IsInDutyTerritory() {
             return Svc.Data.GetExcelSheet<TerritoryType>().TryGetRow(ClientState.TerritoryType, out var row) && DutyTerritoryUses.Contains(row.TerritoryIntendedUse.RowId);
         }
+        
+        public bool CountersPaused() {
+            return Configuration.PauseCountersInDuty && (IsInDutyInstance() || ClientState.IsPvP || IsInDutyTerritory());
+        }
 
         public (int Count, TimeSpan Time) GetTotal(ViewerInfo viewer, bool global) {
             int count = 0;
@@ -1771,10 +1779,13 @@ namespace PeepingCat {
                 if (!viewers.TryGetValue(charKey, out var viewer)) {
                     viewer = CreateViewer(character);
                     viewers[charKey] = viewer;
-                    AddTotal(charKey, viewer, true, key);
+                    
+                    if (!CountersPaused()) {
+                        AddTotal(charKey, viewer, true, key);
+                    }
                 } else {
                     if (!viewer.IsActive) {
-                        if (!viewer.ZoneHold || (DateTime.Now - viewer.ZoneEnd).TotalSeconds > 20) {
+                        if (!CountersPaused() && (!viewer.ZoneHold || (DateTime.Now - viewer.ZoneEnd).TotalSeconds > 20)) {
                             viewer.TargetCount++;
                             viewer.LastTime = TimeSpan.Zero;
                             AddTotal(charKey, viewer, true, key);
@@ -1957,7 +1968,7 @@ namespace PeepingCat {
                 LastSeen = DateTime.Now,
                 lastKnownGameObjectId = character.GameObjectId,
                 cid = cid,
-                TargetCount = 1
+                TargetCount = CountersPaused() ? 0 : 1
             };
         }
     }

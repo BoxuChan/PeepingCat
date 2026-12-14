@@ -54,6 +54,7 @@ public class Configuration : IPluginConfiguration {
     public bool ShowTimestamps { get; set; } = true;
     public bool ShowTargetCount { get; set; } = false;
     public bool ShowGlobalTotal { get; set; } = false;
+    public bool PauseCountersInDuty { get; set; } = false;
     public int HideTargetNotes { get; set; } = 0;
     public bool RecordCompanionStats { get; set; } = false;
     public bool CompanionAlwaysRecord { get; set; } = false;
@@ -69,7 +70,7 @@ public class Configuration : IPluginConfiguration {
     public bool UsePetNicknames { get; set; }
     public bool HideBadge { get; set; }
 
-    public readonly string DevVersion = "2.8.3.0";
+    public readonly string DevVersion = "2.8.5.0";
     
     public static string BasePath = Plugin.PluginInterface.GetPluginConfigDirectory();
 

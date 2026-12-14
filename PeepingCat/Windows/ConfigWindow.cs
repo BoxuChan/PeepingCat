@@ -31,7 +31,7 @@ namespace PeepingCat.Windows {
         private float contentBottom;
         private object? scrollKey;
 
-        public ConfigWindow(Plugin plugin) : base("Peeping Cat  |  v2.8.4.0###PeepingCatConfig") {
+        public ConfigWindow(Plugin plugin) : base("Peeping Cat  |  v2.8.5.0###PeepingCatConfig") {
             Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
 
             SizeConstraints = new WindowSizeConstraints {
@@ -618,8 +618,8 @@ namespace PeepingCat.Windows {
             DrawSubTitle("Target Count");
             ImGui.Indent();
             Toggle("Show Target Count on Hover", Configuration.ShowTargetCount, v => Configuration.ShowTargetCount = v, "Hovering a name shows how many times they targeted you. In Stalk Window it shows how many times they targeted that player, or how many times that player targeted them.");
-            
             Toggle("Show Global Total", Configuration.ShowGlobalTotal, v => Configuration.ShowGlobalTotal = v, "Adds a Global line to the main window tooltip that adds up targets from all your characters. Total only counts the character you are logged on.");
+            Toggle("Pause Counters in Duties", Configuration.PauseCountersInDuty, v => Configuration.PauseCountersInDuty = v, "While in a duty or PvP, targeters are still logged to your window but their counts and timers don't increase.");
             
             string[] noteOptions = ["Show All", "Hide Session Note", "Hide Total Note", "Hide Both"];
             HalfWidth();

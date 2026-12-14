@@ -27,7 +27,7 @@ namespace PeepingCat.Windows {
             ImGui.PopStyleColor();
 
             if (ImGui.IsItemHovered()) {
-                if (countMode != TargetCountMode.None && cfg.ShowTargetCount && viewer.TargetCount > 0) {
+                if (countMode != TargetCountMode.None && cfg.ShowTargetCount && !plugin.CountersPaused()) {
                     string span = countMode == TargetCountMode.Main ? "Session" : "Total";
 
                     ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(10f, 8f));
@@ -159,7 +159,7 @@ namespace PeepingCat.Windows {
 
             ImGui.TextDisabled(details);
 
-            if (entry != null && cfg.ShowTargetCount) {
+            if (entry != null && cfg.ShowTargetCount && !plugin.CountersPaused()) {
                 ImGui.Spacing();
 
                 float tableLeft = ImGui.GetCursorScreenPos().X;
