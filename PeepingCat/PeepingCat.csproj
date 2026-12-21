@@ -1,57 +1,57 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
 
-  <PropertyGroup>
-    <Version>2.8.5.0</Version>
-    <Description>Peeping Cat</Description>
-    <PackageProjectUrl>https://github.com/BoxuChan/PeepingCat</PackageProjectUrl>
-    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
-    <IsPackable>false</IsPackable>
-    <OutputType>Library</OutputType>
-    <TargetFramework>net10.0-windows7.0</TargetFramework>
-    <RootNamespace>PeepingCat</RootNamespace>
-  </PropertyGroup>
+    <PropertyGroup>
+        <Version>2.8.5.1</Version>
+        <Description>Peeping Cat</Description>
+        <PackageProjectUrl>https://github.com/BoxuChan/PeepingCat</PackageProjectUrl>
+        <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
+        <IsPackable>false</IsPackable>
+        <OutputType>Library</OutputType>
+        <TargetFramework>net10.0-windows7.0</TargetFramework>
+        <RootNamespace>PeepingCat</RootNamespace>
+    </PropertyGroup>
 
-  <ItemGroup>
-    <None Remove="assets\alert.wav" />
-  </ItemGroup>
+    <ItemGroup>
+        <None Remove="assets\alert.wav" />
+    </ItemGroup>
 
-  <ItemGroup>
-    <Content Include="assets\alert.wav">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-  </ItemGroup>
+    <ItemGroup>
+        <Content Include="assets\alert.wav">
+            <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+        </Content>
+    </ItemGroup>
 
-  <ItemGroup>
-    <Content Include="assets\logo.png">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <TargetPath>images\icon.png</TargetPath>
-    </Content>
-  </ItemGroup>
+    <ItemGroup>
+        <Content Include="assets\logo.png">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+            <TargetPath>images\icon.png</TargetPath>
+        </Content>
+    </ItemGroup>
 
-  <ItemGroup>
-    <Content Include="assets\badge.png">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <TargetPath>badge.png</TargetPath>
-    </Content>
-    <Content Include="assets\badge_grey.png">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <TargetPath>badge_grey.png</TargetPath>
-    </Content>
-  </ItemGroup>
+    <ItemGroup>
+        <Content Include="assets\badge.png">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+            <TargetPath>badge.png</TargetPath>
+        </Content>
+        <Content Include="assets\badge_grey.png">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+            <TargetPath>badge_grey.png</TargetPath>
+        </Content>
+    </ItemGroup>
 
-  <ItemGroup>
-    <PackageReference Include="ECommons" Version="3.2.0.18" />
-    <PackageReference Include="NAudio" Version="2.3.0" />
-  </ItemGroup>
+    <ItemGroup>
+        <PackageReference Include="ECommons" Version="3.2.0.18" />
+        <PackageReference Include="NAudio" Version="2.3.0" />
+    </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="releases\" />
-  </ItemGroup>
+    <ItemGroup>
+        <Folder Include="releases\" />
+    </ItemGroup>
 
-  <ItemGroup>
-    <PackageReference Update="DalamudPackager" Version="15.0.0" />
-    <PackageReference Update="DotNet.ReproducibleBuilds" Version="2.0.2" />
-  </ItemGroup>
+    <ItemGroup>
+        <PackageReference Update="DalamudPackager" Version="15.0.0" />
+        <PackageReference Update="DotNet.ReproducibleBuilds" Version="2.0.2" />
+    </ItemGroup>
 
 </Project>

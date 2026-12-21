@@ -31,7 +31,7 @@ namespace PeepingCat.Windows {
         private float contentBottom;
         private object? scrollKey;
 
-        public ConfigWindow(Plugin plugin) : base("Peeping Cat  |  v2.8.5.0###PeepingCatConfig") {
+        public ConfigWindow(Plugin plugin) : base("Peeping Cat  |  v2.8.5.1###PeepingCatConfig") {
             Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
 
             SizeConstraints = new WindowSizeConstraints {

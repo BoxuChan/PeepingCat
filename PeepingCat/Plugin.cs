@@ -92,6 +92,7 @@ namespace PeepingCat {
 
         private bool firstDrawn;
         private bool dutyWindowSuppressed;
+        private bool reopenAfterLogin;
         private readonly Dictionary<string, long> lastSoundNotificationTicks = new();
 
         private readonly ICallGateSubscriber<IPlayerCharacter, List<MoodlesStatusInfo>> GetStatusManagerInfoByPlayerV2;
@@ -168,6 +169,7 @@ namespace PeepingCat {
             });
 
             ClientState.Login += OnLoginCheckSupporter;
+            ClientState.Logout += OnLogout;
             _ = CheckSupporterAsync();
 
             PluginInterface.UiBuilder.Draw += DrawUI;
@@ -250,6 +252,7 @@ namespace PeepingCat {
 
             ClientState.Login -= OnLogin;
             ClientState.Login -= OnLoginCheckSupporter;
+            ClientState.Logout -= OnLogout;
             ClientState.TerritoryChanged -= OnTerritoryChanged;
 
             CommandManager.RemoveHandler(CommandName1);
@@ -306,6 +309,12 @@ namespace PeepingCat {
 
         private void OnLogin() {
             TryOpenMainWindow();
+        }
+
+        private void OnLogout(int type, int code) {
+            reopenAfterLogin = MainWindow.IsOpen || dutyWindowSuppressed;
+            dutyWindowSuppressed = false;
+            MainWindow.IsOpen = false;
         }
 
         private void OnLoginCheckSupporter() => _ = CheckSupporterAsync();
@@ -531,6 +540,11 @@ namespace PeepingCat {
         private void OnUpdate(IFramework framework) {
             HandleDutyWindowSuppression();
 
+            if (reopenAfterLogin && ClientState.IsLoggedIn && ObjectTable.LocalPlayer != null && !Condition[ConditionFlag.BetweenAreas] && !Condition[ConditionFlag.BetweenAreas51]) {
+                reopenAfterLogin = false;
+                MainWindow.IsOpen = true;
+            }
+
             long currentTick = DateTimeOffset.Now.ToUnixTimeMilliseconds();
             if (currentTick - lastUpdateTick < UpdateIntervalMs) {
                 return;
@@ -542,6 +556,7 @@ namespace PeepingCat {
             
             if (currentTick - lastTotalsSave >= 60000) {
                 lastTotalsSave = currentTick;
+                LoadOtherCharacterTotals(totalTargets, "targetStats.json");
 
                 foreach (var viewer in viewers) {
                     if (viewer.Value.IsActive) {
@@ -664,6 +679,7 @@ namespace PeepingCat {
                         
                         viewer.LastTime += elapsed;
                         viewer.SessionTime += elapsed;
+                        viewer.SeenInDuty |= paused;
                     }
 
                     if (stalkedIds.TryGetValue(lookID, out var stalker)) {
@@ -687,6 +703,7 @@ namespace PeepingCat {
                             stalkerInfo.IsActive = true;
                             stalkerInfo.LastSeen = DateTime.Now;
                         }
+                        stalkerViewers[stalker][charKey].SeenInDuty |= paused;
                     }
 
                     if (stalkedIds.TryGetValue(character.GameObjectId, out var stalker2)) {
@@ -716,6 +733,7 @@ namespace PeepingCat {
                                 targetInfo.IsActive = true;
                                 targetInfo.LastSeen = DateTime.Now;
                             }
+                            stalkerTargetHistory[stalker2][targetKey].SeenInDuty |= paused;
                             
                             stalkerObjectTarget[stalker2] = null;
 
@@ -756,6 +774,7 @@ namespace PeepingCat {
                                 objectEntry.IsActive = true;
                                 objectEntry.LastSeen = DateTime.Now;
                             }
+                            objectHistory[objectHistoryKey].SeenInDuty |= paused;
                         }
                     }
                 }
@@ -1319,6 +1338,22 @@ namespace PeepingCat {
             return $"{character.Name.TextValue}@{world}";
         }
 
+        private void LoadOtherCharacterTotals(Dictionary<string, Dictionary<string, TargetTotal>> totals, string fileName) {
+            try {
+                string path = Path.Combine(Configuration.BasePath, fileName);
+                if (!File.Exists(path)) {
+                    return;
+                }
+
+                var saved = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, TargetTotal>>>(File.ReadAllText(path)) ?? new();
+                foreach (var character in saved) {
+                    if (character.Key != sessionChar.ToString()) {
+                        totals[character.Key] = character.Value;
+                    }
+                }
+            } catch { }
+        }
+
         private void AddTotal(string playerKey, ViewerInfo viewer, bool newStint, string? companion = null) {
             if (sessionChar == 0) {
                 return;
@@ -1333,6 +1368,8 @@ namespace PeepingCat {
             if (companion != null) {
                 playerKey = $"{companion}|{playerKey}";
             }
+
+            LoadOtherCharacterTotals(totals, companion == null ? "targetStats.json" : "companionStats.json");
 
             string charKey = sessionChar.ToString();
             totals.TryAdd(charKey, new());
@@ -1403,6 +1440,7 @@ namespace PeepingCat {
             public TimeSpan SavedTime { get; set; }
             public DateTime ZoneEnd { get; set; }
             public bool ZoneHold { get; set; }
+            public bool SeenInDuty { get; set; }
         }
         
         public class ObjectTargetInfo {
@@ -1434,6 +1472,7 @@ namespace PeepingCat {
             public int TargetCount { get; set; }
             public TimeSpan LastTime { get; set; }
             public TimeSpan SessionTime { get; set; }
+            public bool SeenInDuty { get; set; }
         }
 
         public class StalkerTargetRow {
@@ -1800,6 +1839,7 @@ namespace PeepingCat {
 
                 viewer.LastTime += elapsed;
                 viewer.SessionTime += elapsed;
+                viewer.SeenInDuty |= CountersPaused();
             }
 
             foreach (var entry in lookingAt) {

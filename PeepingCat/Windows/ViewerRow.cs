@@ -39,7 +39,7 @@ namespace PeepingCat.Windows {
                     stats = 0f;
                     
                     if (ImGui.BeginTable("##targetStats", 3, ImGuiTableFlags.SizingFixedFit)) {
-                        StatRow(FontAwesomeIcon.Stopwatch, "Last", string.Empty, FormatTime(viewer.LastTime));
+                        StatRow(FontAwesomeIcon.Stopwatch, "Last", string.Empty, cfg.PauseCountersInDuty && viewer.SeenInDuty && viewer.LastTime == TimeSpan.Zero ? "In Duty" : FormatTime(viewer.LastTime));
                         StatRow(FontAwesomeIcon.Clock, span, CountText(viewer.TargetCount), FormatTime(viewer.SessionTime));
 
                         if (countMode == TargetCountMode.Main) {
@@ -166,7 +166,7 @@ namespace PeepingCat.Windows {
                 stats = 0f;
 
                 if (ImGui.BeginTable("##objectStats", 3, ImGuiTableFlags.SizingFixedFit)) {
-                    StatRow(FontAwesomeIcon.Stopwatch, "Last", string.Empty, FormatTime(entry.LastTime));
+                    StatRow(FontAwesomeIcon.Stopwatch, "Last", string.Empty, cfg.PauseCountersInDuty && entry.SeenInDuty && entry.LastTime == TimeSpan.Zero ? "In Duty" : FormatTime(entry.LastTime));
                     StatRow(FontAwesomeIcon.Clock, "Total", CountText(entry.TargetCount), FormatTime(entry.SessionTime));
                     ImGui.EndTable();
                 }

@@ -70,7 +70,7 @@ public class Configuration : IPluginConfiguration {
     public bool UsePetNicknames { get; set; }
     public bool HideBadge { get; set; }
 
-    public readonly string DevVersion = "2.8.5.0";
+    public readonly string DevVersion = "2.8.5.1";
     
     public static string BasePath = Plugin.PluginInterface.GetPluginConfigDirectory();
 
